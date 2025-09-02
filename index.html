@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8" />
+<title>A̷L̷C̷A̷C̷E̷R̷ x NEROFLIX</title>
+<style>
+  body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #050505; color: #fff; margin:0; padding:0; overflow-x:hidden;}
+  h1 { text-align: center; margin: 25px 0; font-size: 3em; letter-spacing: 3px; text-shadow: 2px 2px 10px #ff2e63;}
+  #search-container { margin: 20px auto; text-align: center; }
+  #search-input, #filter-type { width: 220px; padding: 12px; border-radius: 25px; border:none; margin-right:10px; font-size:16px; }
+  #filter-type { cursor:pointer; }
+  .category { margin-bottom: 50px; }
+  .category h3 { margin-bottom: 20px; font-size:2em; border-bottom:2px solid #ff2e63; padding-bottom:8px; }
+  .items-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px,1fr)); gap: 25px; padding:10px; }
+  .item { background: linear-gradient(135deg,#111,#1c1c1c); border-radius: 20px; overflow: hidden; display:flex; flex-direction:column; height:100%; box-shadow: 0 6px 20px rgba(255,46,99,0.5); transition: transform 0.3s, box-shadow 0.3s; }
+  .item:hover { transform: scale(1.06); box-shadow: 0 12px 35px rgba(255,46,99,0.7); }
+  .item img { width:100%; height:350px; object-fit:cover; transition: transform 0.3s; }
+  .item img:hover { transform: scale(1.05); }
+  .item-details { flex:1; display:flex; flex-direction:column; padding:12px; }
+  .item-details h4 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin:0 0 5px 0; font-size:1.3em; color:#ff2e63;}
+  .item-details p { flex-grow:1; margin:4px 0; font-size:14px; color:#ccc; }
+  .item-details .btn-container { display:flex; gap:10px; flex-wrap:wrap; margin-top:auto; }
+  .item-details button { border-radius: 25px; padding:10px 18px; font-size:14px; transition: background 0.3s; background-color:#222; color:#fff; display:flex; align-items:center; justify-content:center; gap:5px; }
+  .item-details button:hover { background-color:#ff2e63; cursor:pointer; }
+  .modal { display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; background-color:rgba(0,0,0,0.9); justify-content:center; align-items:center; }
+  .modal-content { background:#1c1c1c; padding:30px; border-radius:20px; max-width:500px; width:90%; text-align:center; max-height:85vh; overflow-y:auto; position:relative; box-shadow: 0 0 30px rgba(255,46,99,0.5); }
+  .modal-content h3 { margin-bottom:25px; font-size:1.6em; color:#ff2e63; }
+  .modal-content select, .modal-content button { margin:14px 0; width:100%; padding:12px; border-radius:25px; border:none; font-size:16px; }
+  .modal-content button:hover { background-color:#ff2e63; cursor:pointer; }
+  .loader { border: 6px solid #222; border-top: 6px solid #ff2e63; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 25px auto; }
+  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+  .pagination { text-align:center; margin:20px 0; }
+  .pagination span { display:inline-block; width:50px; text-align:center; font-size:18px; color:#ff2e63; }
+  .yt-logo { width:14px !important; height:14px !important; vertical-align:middle; margin-right:4px; }
+</style>
+</head>
+<body>
+
+<h1>A̷L̷C̷A̷C̷E̷R̷ x NEROFLIX</h1>
+
+<div id="search-container">
+  <input type="text" id="search-input" placeholder="Cerca Titolo" />
+  <select id="filter-type">
+    <option value="all">Tutti</option>
+    <option value="movie">Film</option>
+    <option value="tv">Serie TV</option>
+  </select>
+</div>
+
+<div id="categories">
+
+  <div class="category" id="risultati-ricerca" style="display:none;">
+    <h3>Risultati della ricerca</h3>
+    <div class="items-container" id="search-results-container"></div>
+    <div class="pagination">
+      <button id="prevSearchBtn">«</button>
+      <span id="searchPage">1</span>
+      <button id="nextSearchBtn">»</button>
+    </div>
+  </div>
+
+  <div class="category" id="film-popolari">
+    <h3>Film Popolari</h3>
+    <div class="items-container" id="movies-container"></div>
+    <div class="pagination">
+      <button id="prevMoviesBtn">«</button>
+      <span id="moviesPage">1</span>
+      <button id="nextMoviesBtn">»</button>
+    </div>
+  </div>
+
+  <div class="category" id="serie-tv-popolari">
+    <h3>Serie TV Popolari</h3>
+    <div class="items-container" id="tv-popolari-container"></div>
+    <div class="pagination">
+      <button id="prevTVBtn">«</button>
+      <span id="tvPage">1</span>
+      <button id="nextTVBtn">»</button>
+    </div>
+  </div>
+
+</div>
+
+<div id="episodeModal" class="modal">
+  <div class="modal-content">
+    <h3 id="episodeModalTitle">Scegli Stagione ed Episodio</h3>
+    <label>Stagione:</label>
+    <select id="seasonSelect"></select>
+    <label>Episodio:</label>
+    <select id="episodeSelect"></select>
+    <button onclick="confermaScelta()">Guarda</button>
+    <button onclick="chiudiModal()">Chiudi</button>
+  </div>
+</div>
+
+<script>
+const apiKeyTMDB = '61ed946ba051cc67fe6fdac89e3b7906';
+let modalTVId = null;
+let modalSeasons = 1;
+let moviesCurrentPage = 1;
+let tvCurrentPage = 1;
+let searchMoviePage = 1;
+let searchTVPage = 1;
+
+document.addEventListener('DOMContentLoaded', () => { caricaFilmPopolari(); caricaSerieTVPopolari(); });
+
+const searchInput = document.getElementById("search-input");
+const filterTypeSelect = document.getElementById("filter-type");
+let searchTimeout = null;
+
+searchInput.addEventListener("input", () => { clearTimeout(searchTimeout); searchTimeout = setTimeout(() => cercaContenuti(), 400); });
+filterTypeSelect.addEventListener("change", () => cercaContenuti());
+
+function getSearchType() { return filterTypeSelect.value; }
+
+async function cercaContenuti(){
+  const query = searchInput.value.trim();
+  const risultatiBox = document.getElementById("risultati-ricerca");
+  const filmBox = document.getElementById("film-popolari");
+  const tvBox = document.getElementById("serie-tv-popolari");
+  const container = document.getElementById("search-results-container");
+
+  if (!query) { risultatiBox.style.display = "none"; filmBox.style.display = "block"; tvBox.style.display = "block"; return; }
+
+  risultatiBox.style.display = "block"; filmBox.style.display = "none"; tvBox.style.display = "none";
+  container.innerHTML = '<div class="loader"></div>';
+  const type = getSearchType();
+try {
+    let movieData={results:[]}, tvData={results:[]};
+    if(type==='all' || type==='movie'){ 
+      const movieRes = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${apiKeyTMDB}&language=it-IT&query=${encodeURIComponent(query)}&page=${searchMoviePage}`); 
+      movieData = await movieRes.json(); 
+    }
+    if(type==='all' || type==='tv'){ 
+      const tvRes = await fetch(`https://api.themoviedb.org/3/search/tv?api_key=${apiKeyTMDB}&language=it-IT&query=${encodeURIComponent(query)}&page=${searchTVPage}`); 
+      tvData = await tvRes.json(); 
+    }
+
+    container.innerHTML = '';
+    if(movieData.results && movieData.results.length>0){ movieData.results.forEach(item => { if(item.id) creaElementoFilm(item, container); }); }
+    if(tvData.results && tvData.results.length>0){ tvData.results.forEach(item => { if(item.id) creaElementoTV(item, container); }); }
+    if(container.innerHTML==='') container.innerHTML="<p style='text-align:center;color:#ff2e63;'>Nessun risultato trovato.</p>";
+
+  } catch(err){ console.error(err); container.innerHTML="<p style='text-align:center;color:red;'>Errore nel caricamento.</p>"; }
+}
+
+// --- Caricamento popolari ---
+async function caricaFilmPopolari(page=1){
+  const container=document.getElementById('movies-container');
+  container.innerHTML='<div class="loader"></div>';
+  try{
+    const res=await fetch(`https://api.themoviedb.org/3/movie/popular?api_key=${apiKeyTMDB}&language=it-IT&page=${page}`);
+    const data=await res.json();
+    container.innerHTML='';
+    data.results.forEach(film=>{ if(film.id && film.poster_path) creaElementoFilm(film,container); });
+    moviesCurrentPage=page; document.getElementById('moviesPage').textContent=moviesCurrentPage;
+  }catch(err){ console.error(err); container.innerHTML="<p style='text-align:center;color:red;'>Errore nel caricamento film.</p>"; }
+}
+
+async function caricaSerieTVPopolari(page=1){
+  const container=document.getElementById('tv-popolari-container');
+  container.innerHTML='<div class="loader"></div>';
+  try{
+    const res=await fetch(`https://api.themoviedb.org/3/tv/popular?api_key=${apiKeyTMDB}&language=it-IT&page=${page}`);
+    const data=await res.json();
+    container.innerHTML='';
+    data.results.forEach(tv=>{ if(tv.id && tv.poster_path) creaElementoTV(tv,container); });
+    tvCurrentPage=page; document.getElementById('tvPage').textContent=tvCurrentPage;
+  }catch(err){ console.error(err); container.innerHTML="<p style='text-align:center;color:red;'>Errore nel caricamento serie TV.</p>"; }
+}
+
+// --- Creazione elementi ---
+function creaElementoFilm(film, container){
+  const posterPath = film.poster_path 
+      ? `https://image.tmdb.org/t/p/w500${film.poster_path}` 
+      : 'https://via.placeholder.com/500x350?text=No+Image';
+  const div=document.createElement('div'); div.className='item';
+  const btnTrailer=`<button onclick="apriTrailerApp(${film.id},'movie')"><img src="https://upload.wikimedia.org/wikipedia/commons/0/09/YouTube_full-color_icon_(2017).svg" class="yt-logo"> Trailer</button>`;
+  div.innerHTML=`<img src="${posterPath}" alt="${film.title}">
+  <div class="item-details">
+  <h4>${film.title}</h4>
+  <p>${film.release_date||''}</p>
+  <p>${film.overview||''}</p>
+  <div class="btn-container">${btnTrailer}<button onclick="apriContenuto(${film.id},'movie')">Guarda</button></div>
+  </div>`;
+  container.appendChild(div);
+}
+
+function creaElementoTV(tv, container){
+  const posterPath = tv.poster_path 
+      ? `https://image.tmdb.org/t/p/w500${tv.poster_path}` 
+      : 'https://via.placeholder.com/500x350?text=No+Image';
+  const div=document.createElement('div'); div.className='item';
+  const btnTrailer=`<button onclick="apriTrailerApp(${tv.id},'tv')"><img src="https://upload.wikimedia.org/wikipedia/commons/0/09/YouTube_full-color_icon_(2017).svg" class="yt-logo"> Trailer</button>`;
+  div.innerHTML=`<img src="${posterPath}" alt="${tv.name}">
+  <div class="item-details">
+  <h4>${tv.name}</h4>
+  <p>${tv.first_air_date||''}</p>
+  <p>${tv.overview||''}</p>
+  <div class="btn-container">${btnTrailer}<button onclick="apriModal(${tv.id},'${tv.name}')">Episodi</button></div>
+  </div>`;
+  container.appendChild(div);
+}
+
+// --- Trailer ---
+async function apriTrailerApp(id,tipo){
+  try{
+    const res=await fetch(`https://api.themoviedb.org/3/${tipo}/${id}/videos?api_key=${apiKeyTMDB}&language=it-IT`);
+    const video=await res.json();
+    const trailer=video.results.find(v=>v.type==='Trailer'&&v.site==='YouTube');
+    if(trailer){ window.open(`vnd.youtube://${trailer.key}`,'_blank') || window.open(`https://www.youtube.com/watch?v=${trailer.key}`,'_blank'); }
+    else alert("Trailer non disponibile.");
+  }catch(err){ console.error(err); alert("Errore nel caricamento trailer."); }
+}
+
+// --- Popup episodi ---
+async function apriModal(tvId,tvName){
+  try{
+    const res=await fetch(`https://api.themoviedb.org/3/tv/${tvId}?api_key=${apiKeyTMDB}&language=it-IT`);
+    const data=await res.json();
+    modalTVId=tvId; modalSeasons=data.number_of_seasons||1;
+    const seasonSelect=document.getElementById("seasonSelect");
+    const episodeModalTitle=document.getElementById("episodeModalTitle");
+    episodeModalTitle.textContent=`Scegli Stagione ed Episodio di "${tvName}"`;
+    seasonSelect.innerHTML=''; for(let i=1;i<=modalSeasons;i++){ const opt=document.createElement("option"); opt.value=i; opt.textContent="Stagione "+i; seasonSelect.appendChild(opt); }
+    aggiornaEpisodi(); document.getElementById("episodeModal").style.display="flex";
+  }catch(err){ console.error(err); alert("Impossibile caricare le stagioni."); }
+}
+
+document.getElementById("seasonSelect").addEventListener("change", aggiornaEpisodi);
+
+async function aggiornaEpisodi(){
+  const seasonSelect=document.getElementById("seasonSelect");
+  const episodeSelect=document.getElementById("episodeSelect");
+  const stagione=parseInt(seasonSelect.value);
+  episodeSelect.innerHTML='';
+  try{
+    const res=await fetch(`https://api.themoviedb.org/3/tv/${modalTVId}/season/${stagione}?api_key=${apiKeyTMDB}&language=it-IT`);
+    const data=await res.json();
+    const episodi=data.episodes||[];
+    episodi.forEach(ep=>{ const opt=document.createElement("option"); opt.value=ep.episode_number; opt.textContent=`Episodio ${ep.episode_number}: ${ep.name}`; episodeSelect.appendChild(opt); });
+  }catch(err){ console.error(err); episodeSelect.innerHTML='<option>Errore nel caricamento episodi</option>'; }
+}
+
+function confermaScelta(){ const stagione=document.getElementById("seasonSelect").value; const episodio=document.getElementById("episodeSelect").value; apriContenuto(modalTVId,'tv',stagione,episodio); chiudiModal(); }
+function chiudiModal(){ document.getElementById("episodeModal").style.display="none"; modalTVId=null; }
+
+function apriContenuto(id,tipo,stagione=null,episodio=null){
+  let url=''; if(tipo==='tv') url=`https://vixsrc.to/tv/${id}/${stagione}/${episodio}?lang=it`; else url=`https://vixsrc.to/movie/${id}?lang=it`; window.open(url,'_blank'); 
+}
+
+// --- Paginazione ---
+document.getElementById('prevMoviesBtn').addEventListener('click',()=>{if(moviesCurrentPage>1) caricaFilmPopolari(moviesCurrentPage-1);});
+document.getElementById('nextMoviesBtn').addEventListener('click',()=>{caricaFilmPopolari(moviesCurrentPage+1);});
+document.getElementById('prevTVBtn').addEventListener('click',()=>{if(tvCurrentPage>1) caricaSerieTVPopolari(tvCurrentPage-1);});
+document.getElementById('nextTVBtn').addEventListener('click',()=>{caricaSerieTVPopolari(tvCurrentPage+1);});
+document.getElementById('prevSearchBtn').addEventListener('click',()=>{if(searchMoviePage>1) searchMoviePage--; cercaContenuti();});
+document.getElementById('nextSearchBtn').addEventListener('click',()=>{searchMoviePage++; cercaContenuti();});
+</script>
+</body>
+</html>
